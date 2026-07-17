@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RoboTaxi — TEKNOFEST Araç Kontrol Merkezi</title>
+  <meta name="description" content="TEKNOFEST RoboTaxi yarışması için gerçek zamanlı araç telemetri ve sensör izleme dashboard'u." />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="css/main.css" />
+  <link rel="stylesheet" href="css/components/header.css" />
+  <link rel="stylesheet" href="css/components/sidebar.css" />
+  <link rel="stylesheet" href="css/components/charts.css" />
+  <link rel="stylesheet" href="css/components/camera-feeds.css" />
+  <link rel="stylesheet" href="css/components/steering.css" />
+</head>
+<body>
+  <!-- ═══════════════════════════════════════ HEADER ═══════════════════════════════════════ -->
+  <header id="main-header" class="header">
+    <div class="header__logo">
+      <div class="header__logo-icon">
+        <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M6 22L4 26h24l-2-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          <rect x="2" y="14" width="28" height="8" rx="3" stroke="currentColor" stroke-width="1.5"/>
+          <circle cx="8" cy="26" r="2" fill="currentColor"/>
+          <circle cx="24" cy="26" r="2" fill="currentColor"/>
+          <path d="M4 18h4l2-4h12l2 4h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="16" cy="10" r="2" fill="var(--accent-green)"/>
+          <path d="M14 10h-3M18 10h3" stroke="var(--accent-green)" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="header__logo-text">
+        <span class="header__brand">RoboTaxi</span>
+        <span class="header__sub">TEKNOFEST 2025</span>
+      </div>
+    </div>
+
+    <nav class="header__status-bar">
+      <div class="status-pill" id="status-connection">
+        <span class="status-pill__dot pulse"></span>
+        <span class="status-pill__label">CAN Bus Bağlı</span>
+      </div>
+      <div class="status-pill" id="status-gps">
+        <span class="status-pill__dot pulse green"></span>
+        <span class="status-pill__label">GPS Aktif</span>
+      </div>
+      <div class="status-pill" id="status-lidar">
+        <span class="status-pill__dot pulse cyan"></span>
+        <span class="status-pill__label">LiDAR Aktif</span>
+      </div>
+      <div class="status-pill" id="status-mode">
+        <span class="status-pill__dot pulse orange"></span>
+        <span class="status-pill__label">Otonom Mod</span>
+      </div>
+    </nav>
+
+    <div class="header__clock">
+      <div class="header__time" id="clock-time">00:00:00</div>
+      <div class="header__date" id="clock-date">—</div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════ MAIN LAYOUT ═══════════════════════════════════════ -->
+  <main class="dashboard">
+
+    <!-- ══════════ LEFT PANEL: TELEMETRY ══════════ -->
+    <section class="panel panel--left" id="telemetry-panel">
+      <div class="panel__title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        Araç Telemetrisi
+      </div>
+
+      <!-- Top Row: Speed + Steering -->
+      <div class="telemetry-row telemetry-row--top">
+
+        <!-- Speed Gauge + Chart -->
+        <div class="tele-card tele-card--speed" id="card-speed">
+          <div class="tele-card__header">
+            <span class="tele-card__title">HIZ</span>
+            <span class="tele-card__unit">km/h</span>
+          </div>
+          <div class="speed-display">
+            <div class="speed-gauge" id="speed-gauge">
+              <canvas id="gauge-canvas" width="200" height="200"></canvas>
+              <div class="speed-gauge__value">
+                <span class="speed-gauge__number" id="speed-value">0</span>
+                <span class="speed-gauge__label">km/h</span>
+              </div>
+            </div>
+          </div>
+          <div class="tele-card__chart-wrap">
+            <canvas id="chart-speed" class="tele-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Steering Wheel -->
+        <div class="tele-card tele-card--steering" id="card-steering">
+          <div class="tele-card__header">
+            <span class="tele-card__title">DİREKSİYON</span>
+            <span class="tele-card__unit">°</span>
+          </div>
+          <div class="steering-display">
+            <div class="steering-wheel-wrap">
+              <svg id="steering-wheel-svg" class="steering-wheel-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="100" cy="100" r="85" fill="none" stroke="var(--border-bright)" stroke-width="14"/>
+                <line x1="100" y1="15" x2="100" y2="60" stroke="var(--border-bright)" stroke-width="8" stroke-linecap="round"/>
+                <line x1="100" y1="140" x2="57" y2="165" stroke="var(--border-bright)" stroke-width="8" stroke-linecap="round"/>
+                <line x1="100" y1="140" x2="143" y2="165" stroke="var(--border-bright)" stroke-width="8" stroke-linecap="round"/>
+                <circle cx="100" cy="100" r="18" fill="var(--surface-2)" stroke="var(--border-bright)" stroke-width="3"/>
+                <circle cx="100" cy="100" r="6" fill="var(--accent-cyan)"/>
+                <rect x="96" y="6" width="8" height="14" rx="4" fill="var(--accent-cyan)"/>
+              </svg>
+            </div>
+            <div class="steering-angle-display">
+              <span class="steering-angle-value" id="steering-value">0°</span>
+              <span class="steering-angle-dir" id="steering-dir">DÜZ</span>
+            </div>
+          </div>
+          <div class="tele-card__chart-wrap">
+            <canvas id="chart-steering" class="tele-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Middle Row: Pedals -->
+      <div class="telemetry-row telemetry-row--pedals">
+
+        <!-- Gas Pedal -->
+        <div class="tele-card tele-card--gas" id="card-gas">
+          <div class="tele-card__header">
+            <span class="tele-card__title">GAZ PEDALİ</span>
+            <span class="tele-card__unit">%</span>
+          </div>
+          <div class="pedal-bar-wrap">
+            <div class="pedal-bar pedal-bar--gas">
+              <div class="pedal-bar__fill" id="gas-bar-fill"></div>
+              <div class="pedal-bar__glow pedal-bar__glow--gas"></div>
+            </div>
+            <span class="pedal-bar__value" id="gas-value">0%</span>
+          </div>
+          <div class="tele-card__chart-wrap">
+            <canvas id="chart-gas" class="tele-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Brake Pedal -->
+        <div class="tele-card tele-card--brake" id="card-brake">
+          <div class="tele-card__header">
+            <span class="tele-card__title">FREN PEDALİ</span>
+            <span class="tele-card__unit">%</span>
+          </div>
+          <div class="pedal-bar-wrap">
+            <div class="pedal-bar pedal-bar--brake">
+              <div class="pedal-bar__fill" id="brake-bar-fill"></div>
+              <div class="pedal-bar__glow pedal-bar__glow--brake"></div>
+            </div>
+            <span class="pedal-bar__value" id="brake-value">0%</span>
+          </div>
+          <div class="tele-card__chart-wrap">
+            <canvas id="chart-brake" class="tele-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Handbrake Status -->
+        <div class="tele-card tele-card--handbrake" id="card-handbrake">
+          <div class="tele-card__header">
+            <span class="tele-card__title">EL FRENİ</span>
+          </div>
+          <div class="handbrake-display">
+            <div class="handbrake-icon" id="handbrake-icon">
+              <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="32" cy="32" r="28" stroke="currentColor" stroke-width="3"/>
+                <text x="32" y="38" text-anchor="middle" font-size="22" font-weight="700" fill="currentColor" font-family="Outfit">P</text>
+              </svg>
+            </div>
+            <span class="handbrake-status" id="handbrake-status">SERBEST</span>
+            <span class="handbrake-hint" id="handbrake-hint">El freni aktif değil</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Extra Metrics -->
+      <div class="telemetry-row telemetry-row--metrics">
+        <div class="metric-chip" id="metric-rpm">
+          <span class="metric-chip__label">Motor RPM</span>
+          <span class="metric-chip__value" id="val-rpm">0</span>
+        </div>
+        <div class="metric-chip" id="metric-battery">
+          <span class="metric-chip__label">Batarya</span>
+          <span class="metric-chip__value" id="val-battery">— V</span>
+        </div>
+        <div class="metric-chip" id="metric-temp">
+          <span class="metric-chip__label">Motor Sıcaklığı</span>
+          <span class="metric-chip__value" id="val-temp">— °C</span>
+        </div>
+        <div class="metric-chip" id="metric-lat">
+          <span class="metric-chip__label">Enlem</span>
+          <span class="metric-chip__value" id="val-lat">—</span>
+        </div>
+        <div class="metric-chip" id="metric-lon">
+          <span class="metric-chip__label">Boylam</span>
+          <span class="metric-chip__value" id="val-lon">—</span>
+        </div>
+        <div class="metric-chip" id="metric-heading">
+          <span class="metric-chip__label">Yön (IMU)</span>
+          <span class="metric-chip__value" id="val-heading">— °</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ══════════ RIGHT PANEL: SENSOR FEEDS ══════════ -->
+    <aside class="panel panel--right-sensor" id="sensor-panel">
+      <div class="panel__title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M8.46 8.46a5 5 0 0 0 0 7.07"/></svg>
+        Sensör Görüntüleri
+      </div>
+
+      <!-- Camera Feed -->
+      <div class="feed-card" id="feed-camera">
+        <div class="feed-card__header">
+          <span class="feed-card__label">
+            <span class="feed-badge feed-badge--camera">CAM</span>
+            Ön Kamera
+          </span>
+          <span class="feed-card__fps" id="fps-camera">30 FPS</span>
+        </div>
+        <div class="feed-card__viewport" id="viewport-camera">
+          <canvas id="canvas-camera" class="feed-canvas"></canvas>
+          <div class="feed-overlay">
+            <div class="feed-crosshair"></div>
+            <div class="feed-corner feed-corner--tl"></div>
+            <div class="feed-corner feed-corner--tr"></div>
+            <div class="feed-corner feed-corner--bl"></div>
+            <div class="feed-corner feed-corner--br"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LiDAR Feed -->
+      <div class="feed-card" id="feed-lidar">
+        <div class="feed-card__header">
+          <span class="feed-card__label">
+            <span class="feed-badge feed-badge--lidar">LIDAR</span>
+            Nokta Bulutu
+          </span>
+          <span class="feed-card__fps" id="fps-lidar">10 Hz</span>
+        </div>
+        <div class="feed-card__viewport" id="viewport-lidar">
+          <canvas id="canvas-lidar" class="feed-canvas"></canvas>
+          <div class="feed-overlay">
+            <div class="feed-corner feed-corner--tl"></div>
+            <div class="feed-corner feed-corner--tr"></div>
+            <div class="feed-corner feed-corner--bl"></div>
+            <div class="feed-corner feed-corner--br"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- UNet Segmentation Feed -->
+      <div class="feed-card" id="feed-unet">
+        <div class="feed-card__header">
+          <span class="feed-card__label">
+            <span class="feed-badge feed-badge--unet">UNET</span>
+            Segmentasyon
+          </span>
+          <span class="feed-card__fps" id="fps-unet">15 FPS</span>
+        </div>
+        <div class="feed-card__viewport" id="viewport-unet">
+          <canvas id="canvas-unet" class="feed-canvas"></canvas>
+          <div class="feed-overlay">
+            <div class="feed-corner feed-corner--tl"></div>
+            <div class="feed-corner feed-corner--tr"></div>
+            <div class="feed-corner feed-corner--bl"></div>
+            <div class="feed-corner feed-corner--br"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- YOLO Detection Feed -->
+      <div class="feed-card" id="feed-yolo">
+        <div class="feed-card__header">
+          <span class="feed-card__label">
+            <span class="feed-badge feed-badge--yolo">YOLO</span>
+            Nesne Tespiti
+          </span>
+          <span class="feed-card__fps" id="fps-yolo">25 FPS</span>
+        </div>
+        <div class="feed-card__viewport" id="viewport-yolo">
+          <canvas id="canvas-yolo" class="feed-canvas"></canvas>
+          <div class="feed-overlay">
+            <div class="feed-corner feed-corner--tl"></div>
+            <div class="feed-corner feed-corner--tr"></div>
+            <div class="feed-corner feed-corner--bl"></div>
+            <div class="feed-corner feed-corner--br"></div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+  </main>
+
+  <!-- MVC JS Modules -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
